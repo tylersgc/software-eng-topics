@@ -240,6 +240,22 @@
 
 ---
 
+### [91. Decode Ways](https://leetcode.com/problems/decode-ways/)
+
+**Problem:** Count ways to split a digit string into valid codes 1–26, mapping to A–Z.
+
+**Naive solution:** DFS from index `i`: consume one valid digit (1–9) or two valid digits (10–26), then sum branch counts — O(φ^n) worst-case time, O(n) stack; φ ≈ 1.618.
+
+**Hint / Intuition:** Each choice leaves a suffix to decode. Different choices can reach the same index; what happens at `0` and at the end?
+
+**Solution 1:** Memoize `decode(i)`; return 1 at `i == n`, 0 if `s[i] == '0'`, otherwise sum valid 1-/2-digit transitions — O(n) time, O(n) space.
+
+**Solution 2:** Bottom-up DP with two rolling counts for the next one/two suffixes; add the one-digit count if `s[i] != '0'`, the two-digit count if `10 <= int(s[i:i+2]) <= 26` — O(n) time, O(1) space.
+
+**Pattern / Remember:** String Partitioning / 1D DP / Fibonacci-like recursion. Choose boundaries, not elements; `0` cannot stand alone, but `10` and `20` are valid. The empty suffix contributes one completed decoding.
+
+---
+
 ## Strings / Palindromes
 
 ### [647. Palindromic Substrings](https://leetcode.com/problems/palindromic-substrings/)
@@ -321,6 +337,7 @@
 | Combination | N/A | No | O(k·C(n,k)) to generate size-k sets |
 | Prefix / Suffix | N/A | Yes | O(n) to precompute aggregates |
 | Sliding Window | Yes | Yes | O(n) for a valid one-pass window |
+| Partitioning | Yes, each chunk | Yes | O(n·2^n) to materialize all splits |
 
 *Complexities describe the stated enumeration or typical pattern, not all problems involving that concept. Output materialization can require additional space.*
 
@@ -435,6 +452,22 @@
 **Solution 2:** Variable-size window: expand right, shrink left while invalid (when the condition permits) — O(n) pointer moves, O(1)–O(n) tracking space.
 
 **Pattern / Remember:** Two Pointers / Contiguous Range. O(n) works when each pointer moves forward only; not every window condition allows it. Related: [3](https://leetcode.com/problems/longest-substring-without-repeating-characters/), [424](https://leetcode.com/problems/longest-repeating-character-replacement/).
+
+---
+
+### [A8. Partitioning](https://leetcode.com/problems/palindrome-partitioning/)
+
+**Problem:** Divide a sequence into nonempty contiguous chunks without reordering or skipping elements.
+
+**Naive solution:** For every one of the `n-1` gaps, decide split or not — `2^(n-1)` partitions; O(n·2^n) time to materialize them.
+
+**Hint / Intuition:** Subset = choose elements; partition = choose boundaries.
+
+**Solution 1:** Backtrack by choosing the next chunk's ending position, then recurse on the remaining suffix — O(n·2^n) time to materialize all unrestricted partitions, O(n) working stack excluding results.
+
+**Solution 2:** When chunks have restricted lengths/values, prune invalid choices; for [91. Decode Ways](https://leetcode.com/problems/decode-ways/), 1- or 2-digit choices give O(φ^n) naive search and O(n) time with index DP.
+
+**Pattern / Remember:** Sequence Partitioning / Backtracking / DP. There are `n-1` possible cut positions. Other examples: [131. Palindrome Partitioning](https://leetcode.com/problems/palindrome-partitioning/), [139. Word Break](https://leetcode.com/problems/word-break/).
 
 ---
 
