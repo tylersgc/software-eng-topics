@@ -148,3 +148,63 @@ SystemDesign.Messaging
 - https://kafka.apache.org/44/design/design/
 
 ---
+
+SystemDesign.Reliability
+
+## Thundering Herd Problem
+
+**id:** sd-thundering-herd
+
+**question:** What is a thundering herd, and where does it appear?
+
+**answer:** Many clients, threads, or workers become active together and compete for the same constrained resource, causing redundant work and a sharp load spike. Examples include simultaneous cache misses, synchronized retries after an outage, and multiple processes waking for a single ready socket.
+
+**mechanism:**
+- A shared trigger (cache TTL, recovery, timer, lock release or I/O readiness) synchronizes many actors.
+- All attempt the same downstream work or contend for a bottleneck.
+- Resource saturation can lead to latency spikes and a positive feedback loop of retries and timeouts.
+
+**tradeoffs:** Mitigate with singleflight/request coalescing, rate limits, bounded concurrency, load shedding and backoff with jitter. Choose mitigation for the trigger: locks/coalescing for one hot cache key, jitter for synchronized retries, exclusive wakeups for certain OS waiters.
+
+**caveat:** The term is broader than cache stampede. Reducing synchronization does not necessarily reduce total underlying demand; overload controls may still be needed.
+
+**example:** Thousands of clients retry a recovered API at the same fixed 1-second interval and overwhelm it again.
+
+**related:** sd-cache-stampede, sd-message-delivery
+
+**source:**
+- https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html
+- https://man7.org/linux/man-pages/man2/epoll_ctl.2.html
+
+---
+
+SystemDesign.Caching
+
+## Cache Stampede
+
+**id:** sd-cache-stampede
+
+**question:** How does a hot-key cache expiration create a thundering herd, and how can it be prevented?
+
+**answer:** If a popular key expires, many concurrent requests miss the cache and independently regenerate the same value from the database/origin. Prevent redundant recomputation with per-key singleflight or distributed locking; where safe, serve stale data while one request refreshes it.
+
+**mechanism:**
+- Requests hit an expired or absent cache key simultaneously.
+- Naive implementations send one expensive origin lookup per request.
+- Singleflight coalesces concurrent misses into one regeneration; waiting callers share its result.
+- Stale-while-revalidate returns an old value during background refresh, if bounded staleness is acceptable.
+
+**tradeoffs:** Distributed locks need leases/timeouts and failure recovery. Serving stale data trades freshness for availability. Rate limits cap overload but may reject requests.
+
+**caveat:** TTL jitter primarily spreads expirations of **different keys** and does not by itself prevent a stampede on one extremely hot key. Distinguish this from retry storms, which are better handled with exponential backoff **plus jitter**.
+
+**example:** 10,000 requests arrive just after a popular product page's cache TTL expires, overwhelming the database unless the refresh is coalesced.
+
+**related:** sd-thundering-herd
+
+**source:**
+- https://developers.cloudflare.com/cache/concepts/revalidation/
+- https://developers.cloudflare.com/cache/concepts/cache-control/
+- https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+
+---
