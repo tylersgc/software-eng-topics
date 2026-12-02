@@ -222,6 +222,22 @@
 
 ---
 
+### [3524. Find X Value of Array I](https://leetcode.com/problems/find-x-value-of-array-i/)
+
+**Problem:** For every remainder `x = 0..k-1`, count nonempty contiguous subarrays whose product modulo `k` equals `x`. (Removing a prefix and suffix leaves a subarray.)
+
+**Naive solution:** Fix each start, extend each end; update `product = (product * nums[end]) % k` and increment `res[product]` — O(n² + k) time, O(k) space for the answer.
+
+**Hint / Intuition:** Only the remainder matters: `(a*b)%k = ((a%k)*b)%k`. Group real subarrays ending at the previous index by remainder, then **start new + extend previous**.
+
+**Solution 1:** Dense remainder-count DP: `dp[r]` = number of subarrays ending at the previous index with product remainder `r`. For each `num`, set `nxt[num%k] += 1`; for every `r` from `0..k-1`, do `nxt[(r*num)%k] += dp[r]`; add `nxt` into `res`, then replace `dp` — O(nk) time, O(k) space.
+
+**Solution 2:** Sparse DP: store only `r` where `dp[r] > 0` in a dictionary and transition those entries — O(k + n·min(n,k)) expected time, O(k) space including the result; dictionary overhead can outweigh savings when states are dense.
+
+**Pattern / Remember:** Subarray DP / State Compression / Modular Arithmetic. Each old subarray ending at `i-1` extends to one ending at `i`; only `[nums[i]]` starts fresh. Check invariant `sum(dp.values()) == i+1` (or `sum(dp)` for arrays). **Follow-up: if k ≈ n**, dense DP becomes O(n²); brute force is also O(n²) and may be faster due to lower overhead. Small `k` is what makes the compression worthwhile. Avoid growing huge products by taking `% k` at each multiplication.
+
+---
+
 ## Strings / DP
 
 ### [139. Word Break](https://leetcode.com/problems/word-break/)
