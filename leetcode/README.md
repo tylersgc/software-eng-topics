@@ -102,6 +102,22 @@
 
 ---
 
+### [297. Serialize and Deserialize Binary Tree](https://leetcode.com/problems/serialize-and-deserialize-binary-tree/)
+
+**Problem:** Encode a binary tree as a string and reconstruct the identical values **and shape**.
+
+**Naive solution:** BFS with heap-style indices (`left=2i+1`, `right=2i+2`); fill every index through `last_idx` with values or null markers. A skewed tree of height `h` can have `last_idx = Θ(2^h)`, so time/output space are O(2^h) despite only O(h) nodes.
+
+**Hint / Intuition:** Values alone cannot distinguish a left child from a right child; record **missing children** too. You can choose any reversible string format.
+
+**Solution 1:** BFS: queue real nodes and `None`; for each real node append its value and queue both children, for `None` append `"#"` and do not enqueue children. Serialize with `",".join(tokens)`; deserialize level by level, consuming two child tokens per real parent — O(n) time, O(n) space.
+
+**Solution 2:** Preorder DFS: write `node, left, right`, emitting `"#"` for `None`; deserialize recursively by consuming the next token before reconstructing left and right — O(n) time, O(n) output space plus O(h) recursion stack.
+
+**Pattern / Remember:** Trees / BFS or DFS / Structural Encoding. **Preserve nulls, not heap-array gaps.** A test for `dict.get(i)` loses legitimate node value `0`; use `i in dict`. Deserialize values with `int(token)`, not raw strings. Build tokens then `join`, rather than repeated string concatenation.
+
+---
+
 ## Trees / BST Concepts
 
 ### [T1. Self-Balancing BST](https://en.wikipedia.org/wiki/Self-balancing_binary_search_tree)
