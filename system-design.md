@@ -208,3 +208,137 @@ SystemDesign.Caching
 - https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
 
 ---
+
+SystemDesign.DistributedTransactions
+
+## Distributed Transactions Overview
+
+**id:** sd-distributed-transactions
+
+**question:** What problem do distributed transactions solve, and where are they needed?
+
+**answer:** They coordinate a logical operation spanning independent transactional participants (databases, shards or services) so failures do not leave an unacceptable partial outcome. A distributed SQL database may provide cross-shard ACID transactions, while independently owned microservices often coordinate a business workflow rather than one ACID transaction.
+
+**mechanism:**
+- Atomic commit coordinates whether all participants commit or abort.
+- Isolation/serializability determines what concurrently executing transactions can observe; it is distinct from atomic commit.
+- Replication/consensus makes transaction state durable and fault tolerant, but is not itself a cross-participant commit protocol.
+
+**example:** Transfer funds between accounts on different shards; or coordinate order, inventory and payment services.
+
+**related:** sd-two-phase-commit, sd-saga, sd-transactional-outbox, db-acid-transactions, db-serializability
+
+**source:**
+- https://www.postgresql.org/docs/current/two-phase.html
+- https://www.cockroachlabs.com/docs/stable/developer-basics.html
+
+---
+
+SystemDesign.DistributedTransactions
+
+## Two-Phase Commit (2PC)
+
+**id:** sd-two-phase-commit
+
+**question:** How does two-phase commit enforce atomic commit, and why can it block?
+
+**answer:** Coordinator first asks all participants to PREPARE (vote yes/no after durably recording willingness to commit). If all vote YES, coordinator durably records COMMIT and instructs participants to commit; otherwise it aborts. A prepared participant cannot safely decide alone if the coordinator disappears before its final decision is known.
+
+**mechanism:**
+- Phase 1 PREPARE: participants check feasibility and persist in-doubt/prepared state, usually retaining locks/resources.
+- Phase 2 COMMIT/ABORT: coordinator records the decision and informs all participants; they finalize, including after recovery.
+- If coordinator crashes before an in-doubt participant learns the decision, the participant may block awaiting recovery.
+- PostgreSQL: PREPARE TRANSACTION / COMMIT PREPARED / ROLLBACK PREPARED.
+
+**tradeoffs:** Provides atomic commit for supported participants but adds coordination latency, failure recovery complexity, retained locks and reduced availability during failures.
+
+**caveat:** 2PC is not two-phase locking (2PL): 2PC handles atomic commitment, while 2PL is a concurrency-control technique for isolation. Basic 2PC is not consensus and alone does not make the coordinator fault tolerant.
+
+**related:** sd-distributed-transactions, sd-saga, db-serializability
+
+**source:**
+- https://www.postgresql.org/docs/current/two-phase.html
+- https://www.postgresql.org/docs/current/sql-prepare-transaction.html
+
+---
+
+SystemDesign.DistributedTransactions
+
+## Saga Pattern
+
+**id:** sd-saga
+
+**question:** How does a saga coordinate a multi-service business transaction without global ACID atomicity?
+
+**answer:** A saga performs a sequence of committed local transactions and uses retries or compensating actions when later steps fail. It aims for eventual business consistency, not instantaneous all-or-nothing visibility across all services.
+
+**mechanism:**
+- Example: create order -> reserve inventory -> charge payment.
+- Payment fails -> release inventory -> cancel order using compensating transactions.
+- Choreography: services react to events; orchestration: a durable coordinator manages workflow state and steps.
+- Each step and compensation should be idempotent and recoverable; log progress and handle retries/timeouts.
+
+**tradeoffs:** Avoids long-held distributed locks and allows autonomous services; requires carefully designed compensation, failure recovery and intermediate-state handling.
+
+**caveat:** Compensation is a new business action, not a database rollback. An email cannot be unsent, a shipped package cannot instantly return, and other clients may see intermediate states. Some financial operations may require stronger atomic controls within their core ledger.
+
+**related:** sd-two-phase-commit, sd-transactional-outbox, sd-message-delivery
+
+**source:**
+- https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-patterns.html
+- https://learn.microsoft.com/en-us/azure/architecture/patterns/saga
+
+---
+
+SystemDesign.DistributedTransactions
+
+## Transactional Outbox / Dual-Write Problem
+
+**id:** sd-transactional-outbox
+
+**question:** How do you reliably update a database and publish an event without 2PC?
+
+**answer:** Store both the business change and an outbox event in one local ACID transaction. A separate publisher reads committed outbox entries (by polling or CDC) and publishes to a broker. This avoids losing events between database commit and publish.
+
+**mechanism:**
+- BEGIN; update order; insert outbox event with durable unique event_id; COMMIT.
+- A relay publishes pending outbox events to Kafka/RabbitMQ and records progress.
+- A crash after publishing but before marking sent may publish duplicates; consumers must deduplicate/idempotently process events.
+- Retain order for each business aggregate when required, using appropriate sequence and partition/routing keys.
+
+**tradeoffs:** Adds outbox storage, publisher/CDC infrastructure and asynchronous propagation latency; avoids coupling broker and database into a global transaction.
+
+**caveat:** Outbox gives atomic database-plus-event *recording*, not an atomic transaction spanning the broker and downstream databases. It cannot promise exactly-once external side effects by itself.
+
+**related:** sd-saga, sd-message-delivery, sd-two-phase-commit
+
+**source:**
+- https://microservices.io/patterns/data/transactional-outbox
+- https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html
+
+---
+
+SystemDesign.DistributedTransactions
+
+## Atomic Commit vs Isolation vs Consensus
+
+**id:** sd-atomic-commit-isolation-consensus
+
+**question:** How do atomic commitment, serializability and consensus differ in a distributed database?
+
+**answer:** Atomic commit ensures all affected participants agree on COMMIT/ABORT. Serializability ensures committed concurrent transactions are equivalent to a serial order. Consensus replicates an agreed sequence/state despite some failures. A production distributed database may need all three.
+
+**mechanism:**
+- Atomic commit: 2PC or optimized distributed commit protocol.
+- Isolation: locks, MVCC, conflict detection, retries, timestamp ordering.
+- Consensus: e.g., Raft replicates transaction records/decisions and shard state across nodes.
+
+**caveat:** Replicating each shard with Raft does not automatically make a multi-shard transaction atomic. Likewise 2PC alone does not guarantee serializable isolation or availability through coordinator failures.
+
+**related:** sd-distributed-transactions, sd-two-phase-commit, db-serializability, sd-linearizability
+
+**source:**
+- https://www.cockroachlabs.com/docs/stable/developer-basics.html
+- https://www.postgresql.org/docs/current/two-phase.html
+
+---
