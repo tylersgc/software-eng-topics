@@ -34,6 +34,22 @@
 
 ---
 
+### [191. Number of 1 Bits](https://leetcode.com/problems/number-of-1-bits/)
+
+**Problem:** Return the count of set (1) bits in an integer; follow-up: optimize when called many times.
+
+**Naive solution:** Examine each of `w` bits using `n & 1` and shift right — O(w) time, O(1) space.
+
+**Hint / Intuition:** Can you skip zero bits? For repeated calls, can you precompute answers for small reusable bit chunks instead of all possible integers?
+
+**Solution 1:** Brian Kernighan: repeatedly do `n &= n - 1` to clear the lowest set bit and increment count — O(s) time, O(1) space, where `s` is the number of 1-bits.
+
+**Solution 2:** Precompute `popcount` for 256 byte values; split each 32-bit input into four bytes and sum four table lookups — O(256) one-time preprocessing/space, O(w/8) per query (four lookups for 32-bit inputs).
+
+**Pattern / Remember:** Bit Manipulation / Precomputation. `n & (n-1)` removes one set bit. Byte lookup trades tiny memory for repeated speed. Prefer CPU/native popcount when available (Python: `n.bit_count()`); for fixed-width integers all methods are O(1) asymptotically, so constants matter.
+
+---
+
 ## Tries / Backtracking
 
 ### [212. Word Search II](https://leetcode.com/problems/word-search-ii/)
